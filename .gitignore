@@ -6,7 +6,9 @@
 # Données comptables (relevés, factures, exports, pièces déposées, listes de factures manquantes) : ne jamais les committer
 data/
 *.pdf
+/*.csv
 
 # Divers
 __pycache__/
 .DS_Store
+.venv/

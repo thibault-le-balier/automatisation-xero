@@ -17,6 +17,24 @@ python3 -m bumpslab.qonto_snapshot      # photographie Qonto (lecture seule)
 python3 -m bumpslab.report              # couverture Qonto -> data/bumpslab/factures_manquantes_bumpslab.csv
 ```
 
+## Historique financier et prévisionnel (les deux sociétés)
+
+```
+python3 -m venv .venv && .venv/bin/pip install openpyxl   # une seule fois
+.venv/bin/python -m historique.collecte   # banques + CRM -> data/historique/historique_bumps.xlsx
+.venv/bin/python -m historique.page       # l'Excel -> data/historique/historique_bumps.html
+```
+
+La page se construit à partir de l'Excel : on peut y corriger une catégorie ou un client, puis relancer `historique.page`.
+Relancer `historique.collecte` réécrit l'Excel. `data/historique/crm_deals.csv` est une photo du CRM Notion « CRM — Deals ».
+`data/historique/reste_a_encaisser.csv` liste ce que les clients doivent encore payer (avec le numéro de facture quand elle est émise) : à tenir à jour à la main.
+`data/historique/reste_a_payer.csv` liste les dettes connues non encore payées (solde URSSAF des gérants, impôt sur les sociétés).
+
+Le prévisionnel (2027 et 2028) se règle dans quatre fichiers de `data/historique/` : `previsionnel_ca.csv` (un client par ligne, avec sa
+probabilité), `previsionnel_charges.csv` (un poste par ligne), `previsionnel_commerciaux.csv` (une recrue commerciale par ligne : dates, coût chargé, rendez-vous, taux de signature)
+et `previsionnel_hypotheses.csv` (cycle d'un client signé, part en francs suisses, effectif, impôt, Smartketing).
+Le calcul est dans `historique/previsionnel.py` ; relancer `historique.collecte` puis `historique.page` après une modification.
+
 ## Données
 
 Rien n'est versionné (voir `.gitignore`) :

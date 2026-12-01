@@ -1,0 +1,656 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Historique et prévisionnel bumps</title>
+<style>
+/* Mise en page : une colonne large, filtres collants en haut, puis du résumé vers le détail. La couleur désigne toujours la société. */
+:root {
+  color-scheme: light;
+  --fond: #f4f5f8; --surface: #ffffff; --encre: #171a21; --encre2: #5b6270; --encre3: #8a909c; --trait: #e3e6ec;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --bon: #0a8a1f; --mauvais: #c8303a; --neutre: #c5c9d2;
+  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --fond: #101114; --surface: #191919; --encre: #efefef; --encre2: #a3a8b3; --encre3: #767c88; --trait: #2c2f36;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --bon: #0aac23; --mauvais: #eb6263; --neutre: #4a4e58;
+  }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--fond); color: var(--encre); font: 14px/1.45 var(--sans); }
+.page { max-width: 1240px; margin: 0 auto; padding: 0 20px 64px; display: flex; flex-direction: column; gap: 20px; }
+header.tete { padding-top: 28px; display: flex; flex-direction: column; gap: 6px; }
+h1 { font-size: 26px; line-height: 1.15; margin: 0; letter-spacing: -0.01em; text-wrap: balance; }
+h2 { font-size: 16px; margin: 0; }
+h3 { font-size: 13.5px; margin: 8px 0 0; }
+ul.note { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; max-width: 110ch; }
+#t-prev td:first-child, #t-prev-ca td.long, #t-prev-com td.long { white-space: normal; min-width: 200px; } #t-prev td, #t-prev th { padding: 7px 7px; } #t-prev td:first-child, #t-prev th:first-child { position: sticky; left: 0; z-index: 2; background: var(--surface); box-shadow: 1px 0 0 var(--trait); max-width: 250px; } #t-prev .an { font-weight: 650; border-left: 1px solid var(--trait); } #t-prev th.an { color: var(--encre); }
+tr.sous td { color: var(--encre2); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; font-weight: 600; padding-top: 14px; }
+.sous { color: var(--encre2); margin: 0; max-width: 78ch; }
+.filtres { position: sticky; top: 0; z-index: 5; background: var(--fond); padding: 10px 0; display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; border-bottom: 1px solid var(--trait); }
+.groupe { display: flex; align-items: center; gap: 8px; }
+.groupe > span { color: var(--encre2); font-size: 12px; text-transform: uppercase; letter-spacing: .05em; }
+.seg { display: inline-flex; border: 1px solid var(--trait); border-radius: 8px; overflow: hidden; background: var(--surface); }
+.seg button { border: 0; background: transparent; color: var(--encre2); font: inherit; padding: 6px 12px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+.seg button + button { border-left: 1px solid var(--trait); }
+.seg button[aria-pressed="true"] { background: var(--encre); color: var(--surface); }
+.seg button:focus-visible, input:focus-visible, select:focus-visible, .pager button:focus-visible { outline: 2px solid var(--s1); outline-offset: 2px; }
+.pastille { width: 9px; height: 9px; border-radius: 50%; display: inline-block; flex: none; }
+.p1 { background: var(--s1); } .p2 { background: var(--s2); } .p3 { background: var(--s3); }
+.tuiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
+.tuile { background: var(--surface); border: 1px solid var(--trait); border-radius: 10px; padding: 14px 16px; display: flex; flex-direction: column; gap: 4px; }
+.tuile .lib { color: var(--encre2); font-size: 12.5px; }
+.tuile .val { font-size: 24px; font-weight: 650; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
+.tuile .det { color: var(--encre2); font-size: 12.5px; font-variant-numeric: tabular-nums; display: flex; flex-direction: column; gap: 2px; }
+.tuile .det span { display: flex; align-items: center; gap: 6px; }
+.carte { background: var(--surface); border: 1px solid var(--trait); border-radius: 10px; padding: 18px 18px 16px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.carte > .titre { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: baseline; justify-content: space-between; }
+.carte .note { color: var(--encre2); font-size: 12.5px; margin: 0; }
+.legende { display: flex; flex-wrap: wrap; gap: 4px 14px; color: var(--encre2); font-size: 12.5px; }
+.legende span { display: inline-flex; align-items: center; gap: 6px; }
+.deux { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 20px; }
+.defile { overflow-x: auto; }
+svg { display: block; max-width: none; }
+svg text { font: 11.5px var(--sans); fill: var(--encre2); font-variant-numeric: tabular-nums; }
+svg .fort { fill: var(--encre); font-weight: 600; }
+.barres { display: flex; flex-direction: column; gap: 7px; }
+.ligne { display: grid; grid-template-columns: minmax(110px, 190px) 1fr 86px; gap: 10px; align-items: center; }
+.ligne .nom { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ligne .piste { display: flex; gap: 2px; height: 14px; align-items: stretch; }
+.ligne .piste i { display: block; min-width: 2px; }
+.ligne .piste i:last-child { border-radius: 0 4px 4px 0; }
+.pastille.pale, .ligne .piste i.pale { opacity: .4; }
+.ligne .v { text-align: right; font-variant-numeric: tabular-nums; }
+.ligne:hover .nom { color: var(--encre); }
+.ligne { color: var(--encre2); }
+.ligne .v { color: var(--encre); }
+table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--trait); white-space: nowrap; }
+th { color: var(--encre2); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; position: sticky; top: 0; background: var(--surface); }
+td.n, th.n { text-align: right; }
+td.long { white-space: normal; min-width: 180px; max-width: 360px; }
+#t-etal td, #t-refact td, #t-reste td, #t-payer td { white-space: normal; } #t-etal td.n, #t-etal td:first-child, #t-refact td.n, #t-reste td.n, #t-reste td:first-child, #t-payer td.n, #t-payer td:first-child { white-space: nowrap; }
+tr.total td { font-weight: 650; border-top: 2px solid var(--trait); }
+.plus { color: var(--bon); } .moins { color: var(--encre); }
+.etat, .etat0 { display: inline-flex; align-items: center; gap: 6px; }
+.etat::before { content: ""; width: 8px; height: 8px; border-radius: 2px; background: var(--neutre); }
+.etat.g::before { background: var(--bon); } .etat.p::before { background: var(--mauvais); } .etat.c::before, .pastille.contour { background: transparent; box-shadow: inset 0 0 0 1.5px var(--encre2); }
+.outils { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+input[type=search], select { font: inherit; color: var(--encre); background: var(--surface); border: 1px solid var(--trait); border-radius: 8px; padding: 6px 10px; }
+input[type=search] { min-width: 240px; flex: 1 1 240px; max-width: 420px; }
+.pager { display: flex; gap: 8px; align-items: center; color: var(--encre2); margin-left: auto; }
+.pager button { font: inherit; border: 1px solid var(--trait); background: var(--surface); color: var(--encre); border-radius: 8px; padding: 5px 10px; cursor: pointer; }
+.pager button:disabled { opacity: .4; cursor: default; }
+label.coche { display: inline-flex; gap: 6px; align-items: center; color: var(--encre2); cursor: pointer; }
+#bulle { position: fixed; z-index: 20; pointer-events: none; background: var(--encre); color: var(--surface); padding: 8px 10px; border-radius: 8px; font-size: 12.5px; line-height: 1.4; max-width: 320px; box-shadow: 0 6px 20px rgba(0,0,0,.18); font-variant-numeric: tabular-nums; }
+#bulle b { font-weight: 650; } #bulle .l { display: flex; justify-content: space-between; gap: 16px; } #bulle .l span:first-child { display: inline-flex; align-items: center; gap: 6px; opacity: .85; }
+.sources { color: var(--encre2); font-size: 12.5px; }
+.sources ul { margin: 6px 0 0; padding-left: 18px; }
+.cible:hover { fill: var(--encre); fill-opacity: .05; }
+@media (max-width: 560px) { .ligne { grid-template-columns: 110px 1fr 74px; } .tuile .val { font-size: 21px; } }
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="tete">
+    <h1>Historique et prévisionnel bumps</h1>
+    <p class="sous" id="chapeau"></p>
+  </header>
+
+  <div class="filtres" role="group" aria-label="Filtres">
+    <div class="groupe"><span>Société</span><div class="seg" id="f-soc">
+      <button data-v="-1" aria-pressed="true"><i class="pastille p3"></i>Groupe</button>
+      <button data-v="0" aria-pressed="false"><i class="pastille p1"></i>Smartketing</button>
+      <button data-v="1" aria-pressed="false"><i class="pastille p2"></i>Bumpslab</button></div></div>
+    <div class="groupe"><span>Année</span><div class="seg" id="f-an"></div></div>
+    <div class="groupe"><span>Vue</span><div class="seg" id="f-vue">
+      <button data-v="lisse" aria-pressed="true">Retraitée</button>
+      <button data-v="reel" aria-pressed="false">Brute, comme les relevés</button></div></div>
+  </div>
+
+  <section class="tuiles" id="tuiles"></section>
+
+  <section class="carte" id="carte-mois">
+    <div class="titre"><h2>Entrées et sorties par mois</h2>
+      <div class="legende" id="leg-mois"></div></div>
+    <p class="note" id="n-mois"></p>
+    <div class="defile"><div id="g-mois"></div></div>
+  </section>
+
+  <section class="carte" id="carte-tresorerie">
+    <div class="titre"><h2>Trésorerie cumulée</h2><div class="legende" id="leg-treso"></div></div>
+    <p class="note">Cumul des entrées moins les sorties depuis l'ouverture de chaque compte, en fin de mois, toujours à la date réelle des paiements. Les comptes en CHF sont convertis en euros.</p>
+    <div class="defile"><div id="g-treso"></div></div>
+  </section>
+
+  <section class="carte" id="carte-reste">
+    <div class="titre"><h2>Reste à encaisser</h2><div class="legende" id="leg-reste"></div></div>
+    <p class="note" id="n-reste"></p>
+    <div class="tuiles" id="tu-reste"></div>
+    <div class="barres" id="g-reste"></div>
+    <div class="defile"><table id="t-reste"></table></div>
+  </section>
+
+  <section class="carte" id="carte-payer">
+    <div class="titre"><h2>Reste à payer</h2><span class="note" id="n-payer"></span></div>
+    <p class="note">Dettes connues et pas encore prélevées, à ce jour (le filtre « Année » ne s'applique pas). Ce sont des estimations, à confirmer sur les échéanciers ; la TVA et la CFE à venir n'y figurent pas.</p>
+    <div class="tuiles" id="tu-payer"></div>
+    <div class="defile"><table id="t-payer"></table></div>
+  </section>
+
+  <section class="carte" id="carte-prev">
+    <div class="titre"><h2 id="h-prev">Prévisionnel de Bumpslab</h2>
+      <div class="groupe"><span>Scénario</span><div class="seg" id="f-scen"></div></div></div>
+    <p class="note" id="n-prev"></p>
+    <div class="tuiles" id="tu-prev"></div>
+    <div class="titre"><h3>Chiffre d'affaires par mois depuis le début de l'activité : réalisé, prévu et tendance</h3><div class="legende" id="leg-prev"></div></div>
+    <p class="note" id="n-tend"></p>
+    <div class="defile"><div id="g-prev"></div></div>
+    <h3>Compte de résultat prévisionnel</h3>
+    <div class="defile"><table id="t-prev"></table></div>
+    <h3>D'où vient le chiffre d'affaires</h3>
+    <div class="defile"><table id="t-prev-ca"></table></div>
+    <h3>Équipe commerciale</h3>
+    <div class="defile"><table id="t-prev-com"></table></div>
+    <h3>Autres hypothèses</h3>
+    <ul class="note" id="l-prev"></ul>
+  </section>
+
+  <div class="deux">
+    <section class="carte" id="carte-clients">
+      <div class="titre"><h2>Qui nous a payés</h2><span class="note" id="n-clients"></span></div>
+      <div class="barres" id="g-clients"></div>
+      <p class="note">Nom du payeur sur le relevé. Fusion Partners règle pour plusieurs startups (missions EIR, Elva, Webuild, et Jane en 2024). Les encaissements de clients français sont TTC.</p>
+    </section>
+    <section class="carte" id="carte-depenses">
+      <div class="titre"><h2>Où part l'argent</h2><span class="note" id="n-depenses"></span></div>
+      <div class="barres" id="g-depenses"></div>
+      <p class="note">Dépenses nettes des remboursements. Survolez une ligne pour voir les principaux bénéficiaires. Côté Bumpslab, les virements aux dirigeants mêlent rémunération et remboursements de notes de frais.</p>
+    </section>
+  </div>
+
+  <section class="carte" id="carte-annees">
+    <div class="titre"><h2>Synthèse par année</h2></div>
+    <div class="defile"><table id="t-annees"></table></div>
+  </section>
+
+  <section class="carte" id="carte-etalements">
+    <div class="titre"><h2>Retraitements de la vue « Retraitée »</h2><span class="note" id="n-etal"></span></div>
+    <p class="note"><b>Paiements étalés.</b> Ces paiements uniques couvrent plusieurs mois : chacun est réparti à parts égales sur ses mois. La trésorerie, elle, reste toujours à la date du paiement.</p>
+    <div class="defile"><table id="t-etal"></table></div>
+    <p class="note"><b>Dépenses refacturées.</b> Avancées pour un client puis refacturées : retirées à la fois des dépenses et du chiffre d'affaires, mois par mois au prorata de la dépense.</p>
+    <div class="defile"><table id="t-refact"></table></div>
+  </section>
+
+  <section class="carte" id="carte-frise">
+    <div class="titre"><h2>Frise des clients, d'après le CRM</h2>
+      <div class="outils"><div class="legende" id="leg-frise"></div>
+      <label class="coche"><input type="checkbox" id="c-perdus"> Afficher les deals perdus ou abandonnés</label></div></div>
+    <p class="note" id="n-frise"></p>
+    <div class="defile"><div id="g-frise"></div></div>
+  </section>
+
+  <section class="carte" id="carte-deals">
+    <div class="titre"><h2>Deals du CRM</h2><span class="note" id="n-deals"></span></div>
+    <div class="defile" style="max-height:420px;overflow-y:auto"><table id="t-deals"></table></div>
+  </section>
+
+  <section class="carte" id="carte-ops">
+    <div class="titre"><h2>Toutes les opérations bancaires</h2></div>
+    <div class="outils">
+      <input type="search" id="q" placeholder="Chercher un client, un fournisseur, une catégorie…" aria-label="Chercher dans les opérations">
+      <select id="s-nat" aria-label="Nature"></select>
+      <select id="s-cat" aria-label="Catégorie"></select>
+      <div class="pager"><span id="p-info"></span><button id="p-prec">Précédent</button><button id="p-suiv">Suivant</button></div>
+    </div>
+    <div class="defile"><table id="t-ops"></table></div>
+  </section>
+
+  <section class="sources" id="sources"></section>
+</div>
+<div id="bulle" hidden></div>
+
+<script>
+const D = __DONNEES__;
+const NOM = ["Smartketing", "Bumpslab"], COUL = ["var(--s1)", "var(--s2)"], P = ["p1", "p2"];
+const SORTIES = new Set(["Dépense", "Remboursement"]);
+const MOIS = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
+const etat = { scen: "Pondéré", vue: "lisse", soc: -1, an: 0, q: "", nat: "", cat: "", page: 0, perdus: false };
+const nf0 = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 0 });
+const nf2 = new Intl.NumberFormat("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const eur = v => nf0.format(Math.round(v) || 0) + " €";
+const court = v => Math.abs(v) >= 10000 ? nf0.format(Math.round(v / 1000)) + " k€" : nf0.format(Math.round(v)) + " €";
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const jour = iso => iso.slice(8, 10) + "/" + iso.slice(5, 7) + "/" + iso.slice(0, 4);
+const moisLong = m => MOIS[+m.slice(5, 7) - 1] + " " + m.slice(0, 4);
+const $ = id => document.getElementById(id);
+
+// --- Données dérivées -------------------------------------------------------------------------------------------
+const OPS = D.ops.map(o => ({ d: o[0], m: o[0].slice(0, 7), a: +o[0].slice(0, 4), s: o[1], compte: o[2], eur: o[3], montant: o[4], devise: o[5],
+  qui: o[6], client: o[7], cat: o[8], nat: o[9], lib: o[10], id: o[11], sortie: SORTIES.has(o[9]) }));
+// Vue « étalée » : un paiement étalé est remplacé par une part égale sur chacun de ses mois ; le reste ne bouge pas
+const entre = (du, au) => { const out = []; let [y, m] = du.split("-").map(Number); for (;;) { const k = y + "-" + String(m).padStart(2, "0"); if (k > au) break; out.push(k); if (++m > 12) { m = 1; y++; } } return out; };
+const ETAL = D.etal.map(e => ({ id: e[0], part: e[1], du: e[2], au: e[3], cat: e[4], note: e[5], mois: entre(e[2], e[3]), op: null }));
+const LISSE = (() => { const parId = {}; ETAL.forEach(e => (parId[e.id] = parId[e.id] || []).push(e)); const out = [];
+  OPS.forEach(o => { const parts = parId[o.id]; if (!parts) { out.push(o); return; }
+    let reste = o.eur;
+    parts.forEach(e => { e.op = o; reste += e.part; e.mois.forEach(m => out.push({ ...o, d: m + "-01", m, a: +m.slice(0, 4), eur: -e.part / e.mois.length, cat: e.cat || o.cat, nat: "Dépense", sortie: true, lib: e.note })); });
+    if (Math.abs(reste) > 0.005) out.push({ ...o, eur: reste }); });
+  // dépenses refacturées : une ligne qui annule la dépense, une ligne qui annule le chiffre d'affaires
+  D.refact.forEach(r => { const commun = { d: r[0] + "-01", m: r[0], a: +r[0].slice(0, 4), s: r[1], compte: "Retraitement", montant: 0, devise: "EUR", lib: r[5], id: "", ret: true };
+    out.push({ ...commun, eur: r[4], qui: r[3] + " refacturée à " + r[2], client: "", cat: r[3], nat: "Dépense", sortie: true });
+    out.push({ ...commun, eur: -r[4], qui: r[3] + " refacturée", client: r[2], cat: "Chiffre d'affaires", nat: "Encaissement client", sortie: false }); });
+  return out.sort((a, b) => a.d < b.d ? -1 : a.d > b.d ? 1 : 0); })();
+const base = () => etat.vue === "lisse" ? LISSE : OPS;
+const opsVue = () => base().filter(o => (etat.soc < 0 || o.s === etat.soc) && (!etat.an || o.a === etat.an));
+const DEALS = D.deals.map(d => ({ deal: d[0], client: d[1], statut: d[2], type: d[3], s: d[4], montant: d[5], devise: d[6], eur: d[7], debut: d[8], fin: d[9] }));
+const RESTE = D.reste.map(r => ({ client: r[0], s: r[1], montant: r[2], devise: r[3], eur: r[4], facture: r[5], echeance: r[6], note: r[7] }));
+const PAYER = D.payer.map(r => ({ qui: r[0], s: r[1], eur: r[2], cat: r[3], echeance: r[4], note: r[5] }));
+const ANNEES = [...new Set(OPS.map(o => o.a))].sort();
+const TOUS_MOIS = (() => { const out = []; let [y, m] = OPS[0].m.split("-").map(Number); const fin = [OPS[OPS.length - 1].m, LISSE[LISSE.length - 1].m].sort()[1];   // un étalement peut aller jusqu'au mois en cours
+  for (;;) { const k = y + "-" + String(m).padStart(2, "0"); out.push(k); if (k >= fin) break; if (++m > 12) { m = 1; y++; } } return out; })();
+const groupeStatut = s => s === "Gagné" ? "g" : (s === "Perdu" || s === "Abandonné") ? "p" : "c";
+const ops = () => OPS.filter(o => (etat.soc < 0 || o.s === etat.soc) && (!etat.an || o.a === etat.an));
+const deals = () => DEALS.filter(d => (etat.soc < 0 || d.s === etat.soc) && (!etat.an || +d.debut.slice(0, 4) === etat.an));
+// « Groupe » : les deux sociétés sont réunies en une seule série, sans distinction ; sinon une série par société choisie
+const grp = () => etat.soc < 0;
+const socs = () => grp() ? [0] : [etat.soc];
+const ix = s => grp() ? 0 : s;
+const coul = k => grp() ? "var(--s3)" : COUL[k];
+const pa = k => grp() ? "p3" : P[k];
+const nom = k => grp() ? "Groupe" : NOM[k];
+
+// --- Bulle d'information ----------------------------------------------------------------------------------------
+const bulle = $("bulle");
+document.addEventListener("mousemove", e => {
+  const el = e.target.closest ? e.target.closest("[data-b]") : null;
+  if (!el) { bulle.hidden = true; return; }
+  bulle.innerHTML = el.dataset.b; bulle.hidden = false;
+  const r = bulle.getBoundingClientRect();
+  bulle.style.left = Math.max(8, Math.min(e.clientX + 14, innerWidth - r.width - 8)) + "px";
+  bulle.style.top = Math.max(8, e.clientY + 16 + r.height > innerHeight ? e.clientY - r.height - 12 : e.clientY + 16) + "px";
+});
+const lb = (pastille, lib, val) => `<div class="l"><span>${pastille ? `<i class="pastille ${pastille}"></i>` : ""}${esc(lib)}</span><b>${esc(val)}</b></div>`;
+
+// --- Outils de tracé --------------------------------------------------------------------------------------------
+function graduations(max, n = 4) {
+  if (max <= 0) return [0];
+  const brut = max / n, p = Math.pow(10, Math.floor(Math.log10(brut))), pas = [1, 2, 2.5, 5, 10].map(k => k * p).find(k => k >= brut);
+  const out = []; for (let v = 0; v <= max + pas * 0.001; v += pas) out.push(v); if (out[out.length - 1] < max) out.push(out[out.length - 1] + pas);
+  return out;
+}
+const axeY = v => v === 0 ? "0" : nf0.format(v / 1000) + " k€";
+// rectangle dont seule l'extrémité « donnée » est arrondie (haut pour une entrée, bas pour une sortie)
+function barre(x, y, w, h, r, haut) {
+  r = Math.min(r, h, w / 2);
+  return haut ? `M${x},${y + h}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h}Z`
+              : `M${x},${y}V${y + h - r}Q${x},${y + h} ${x + r},${y + h}H${x + w - r}Q${x + w},${y + h} ${x + w},${y + h - r}V${y}Z`;
+}
+function moisAffiches() { return etat.an ? TOUS_MOIS.filter(m => +m.slice(0, 4) === etat.an) : TOUS_MOIS; }
+function axeMois(mois, x, bande, yTexte) {
+  let s = "";
+  mois.forEach((m, i) => {
+    const mm = +m.slice(5, 7), dense = bande < 26;
+    if (!dense || mm % 3 === 1) s += `<text x="${x(i) + bande / 2}" y="${yTexte}" text-anchor="middle">${MOIS[mm - 1].replace(".", "")}</text>`;
+    if (mm === 1 || i === 0) s += `<text class="fort" x="${x(i) + (i === 0 && mm !== 1 ? bande / 2 : 2)}" y="${yTexte + 16}" text-anchor="${i === 0 && mm !== 1 ? "middle" : "start"}">${m.slice(0, 4)}</text>`;
+  });
+  return s;
+}
+
+// --- Tuiles -----------------------------------------------------------------------------------------------------
+function tuiles() {
+  const o = opsVue(), dl = deals(), lisse = etat.vue === "lisse";
+  const par = f => [0, 1].map(s => o.filter(x => x.s === s).reduce((t, x) => t + f(x), 0));
+  const ent = par(x => x.sortie ? 0 : x.eur), sor = par(x => x.sortie ? -x.eur : 0), enc = par(x => x.nat === "Encaissement client" ? x.eur : 0);
+  const som = a => a[0] + a[1];
+  const detail = () => "";
+  const clients = new Set(o.filter(x => x.nat === "Encaissement client").map(x => x.client));
+  const g = dl.filter(d => d.statut === "Gagné"), p = dl.filter(d => groupeStatut(d.statut) === "p");
+  const top = Object.entries(o.filter(x => x.nat === "Encaissement client").reduce((t, x) => (t[x.client] = (t[x.client] || 0) + x.eur, t), {})).sort((a, b) => b[1] - a[1]).slice(0, 3);
+  const part3 = som(enc) ? Math.round(100 * top.reduce((t, x) => t + x[1], 0) / som(enc)) : 0;
+  const t = [
+    [lisse ? "Encaissé, hors dépenses refacturées" : "Encaissé auprès des clients", eur(som(enc)), detail(enc)],
+    [lisse ? "Dépenses rattachées à la période" : "Dépensé (net des remboursements)", eur(som(sor)), detail(sor)],
+    [lisse ? "Entrées moins dépenses rattachées" : "Trésorerie dégagée sur la période", eur(som(ent) - som(sor)), detail([ent[0] - sor[0], ent[1] - sor[1]])],
+    ["Clients qui ont payé", String(clients.size), `<span>Les 3 premiers pèsent ${part3} % des encaissements</span>`],
+    ["Deals gagnés au CRM (hors taxes)", eur(g.reduce((t, d) => t + d.eur, 0)), `<span>${g.length} gagnés, ${p.length} perdus ou abandonnés${g.length + p.length ? ` · ${Math.round(100 * g.length / (g.length + p.length))} % de transformation` : ""}</span>`],
+  ];
+  $("tuiles").innerHTML = t.map(([l, v, d]) => `<div class="tuile"><div class="lib">${l}</div><div class="val">${v}</div><div class="det">${d}</div></div>`).join("");
+}
+
+// --- Entrées et sorties par mois --------------------------------------------------------------------------------
+function graphMois() {
+  const mois = moisAffiches(), S = socs(), idx = Object.fromEntries(mois.map((m, i) => [m, i]));
+  const E = mois.map(() => [0, 0]), X = mois.map(() => [0, 0]);
+  opsVue().forEach(o => { const i = idx[o.m]; if (i === undefined) return; if (o.sortie) X[i][ix(o.s)] -= o.eur; else E[i][ix(o.s)] += o.eur; });
+  $("leg-mois").innerHTML = S.map(k => `<span><i class="pastille ${pa(k)}"></i>${grp() ? "Groupe (Smartketing puis Bumpslab)" : k ? "Bumpslab (France, Qonto)" : "Smartketing (Irlande, Wise)"}</span>`).join("") + "<span>Au-dessus de zéro : entrées · en dessous : sorties</span>";
+  $("n-mois").textContent = etat.vue === "lisse" ? `Vue retraitée : ${new Set(ETAL.map(e => e.id)).size} gros paiements (salaires et cotisations sociales des dirigeants, impôt sur les sociétés, CLAN Sàrl) sont répartis sur les mois qu'ils couvrent, et ${eur(D.refact.reduce((t, r) => t + r[4], 0))} de publicité refacturée sont retirés des entrées comme des sorties. Détail dans « Retraitements ».` : "Vue brute : chaque mouvement est placé à la date et au montant du relevé bancaire.";
+  X.forEach(v => { v[0] = Math.max(0, v[0]); v[1] = Math.max(0, v[1]); });
+  const gh = graduations(Math.max(1, ...E.map(v => v[0] + v[1]))), gb = graduations(Math.max(1, ...X.map(v => v[0] + v[1])));
+  const maxH = gh[gh.length - 1], maxB = gb[gb.length - 1];
+  const L = Math.max($("g-mois").parentNode.clientWidth, mois.length * 22 + 70), H = 360, mg = { g: 54, d: 10, h: 22, b: 44 };
+  const hp = H - mg.h - mg.b, y0 = mg.h + hp * maxH / (maxH + maxB), ech = hp / (maxH + maxB);
+  const bande = (L - mg.g - mg.d) / mois.length, lw = Math.min(24, Math.max(6, bande * 0.62)), x = i => mg.g + i * bande;
+  let s = `<svg width="${L}" height="${H}" role="img" aria-label="Entrées et sorties par mois">`;
+  gh.forEach(v => { const y = y0 - v * ech; s += `<line x1="${mg.g}" x2="${L - mg.d}" y1="${y}" y2="${y}" stroke="var(--trait)"/><text x="${mg.g - 8}" y="${y + 4}" text-anchor="end">${axeY(v)}</text>`; });
+  gb.slice(1).forEach(v => { const y = y0 + v * ech; s += `<line x1="${mg.g}" x2="${L - mg.d}" y1="${y}" y2="${y}" stroke="var(--trait)"/><text x="${mg.g - 8}" y="${y + 4}" text-anchor="end">−${axeY(v)}</text>`; });
+  mois.forEach((m, i) => {
+    const bx = x(i) + (bande - lw) / 2; let haut = y0, bas = y0;
+    const actifsE = S.filter(k => E[i][k] * ech >= 0.5), actifsX = S.filter(k => X[i][k] * ech >= 0.5);
+    actifsE.forEach((k, j) => { const h = Math.max(1, E[i][k] * ech - (j ? 2 : 0)); haut -= E[i][k] * ech;
+      s += j === actifsE.length - 1 ? `<path d="${barre(bx, haut, lw, h, 4, true)}" fill="${coul(k)}"/>` : `<rect x="${bx}" y="${haut}" width="${lw}" height="${h}" fill="${coul(k)}"/>`; });
+    actifsX.forEach((k, j) => { const h = Math.max(1, X[i][k] * ech - (j ? 2 : 0)), y = bas + (j ? 2 : 0); bas += X[i][k] * ech;
+      s += j === actifsX.length - 1 ? `<path d="${barre(bx, y, lw, h, 4, false)}" fill="${coul(k)}" fill-opacity=".55"/>` : `<rect x="${bx}" y="${y}" width="${lw}" height="${h}" fill="${coul(k)}" fill-opacity=".55"/>`; });
+    const te = E[i][0] + E[i][1], tx = X[i][0] + X[i][1];
+    const b = `<b>${esc(moisLong(m))}</b>` + S.map(k => lb(pa(k), grp() ? "Entrées" : "Entrées " + NOM[k], eur(E[i][k]))).join("") + S.map(k => lb(pa(k), grp() ? "Sorties" : "Sorties " + NOM[k], eur(X[i][k]))).join("") + lb("", "Solde du mois", (te - tx >= 0 ? "+" : "−") + eur(Math.abs(te - tx)));
+    s += `<rect class="cible" x="${x(i)}" y="${mg.h}" width="${bande}" height="${hp}" fill="transparent" data-b="${esc(b)}"/>`;
+  });
+  s += `<line x1="${mg.g}" x2="${L - mg.d}" y1="${y0}" y2="${y0}" stroke="var(--encre3)"/>` + axeMois(mois, x, bande, H - mg.b + 16) + "</svg>";
+  $("g-mois").innerHTML = s;
+}
+
+// --- Trésorerie cumulée -----------------------------------------------------------------------------------------
+function graphTreso() {
+  const mois = moisAffiches(), S = socs();
+  const cumul = {}; let c = [0, 0]; const parMois = {};
+  OPS.forEach(o => { (parMois[o.m] = parMois[o.m] || [0, 0])[o.s] += o.eur; });
+  TOUS_MOIS.forEach(m => { const v = parMois[m] || [0, 0]; c = [c[0] + v[0], c[1] + v[1]]; cumul[m] = c; });
+  const series = grp() ? [{ nom: "Groupe", coul: "var(--s3)", p: "p3", v: mois.map(m => cumul[m][0] + cumul[m][1]) }]
+    : S.map(k => ({ nom: NOM[k], coul: COUL[k], p: P[k], v: mois.map(m => cumul[m][k]) }));
+  $("leg-treso").innerHTML = series.map(z => `<span><i class="pastille ${z.p}"></i>${z.nom}</span>`).join("");
+  const g = graduations(Math.max(1, ...series.flatMap(z => z.v))), max = g[g.length - 1];
+  const L = Math.max($("g-treso").parentNode.clientWidth, mois.length * 22 + 150), H = 280, mg = { g: 54, d: 96, h: 14, b: 44 };
+  const hp = H - mg.h - mg.b, bande = (L - mg.g - mg.d) / mois.length, x = i => mg.g + i * bande, y = v => mg.h + hp - Math.max(0, v) / max * hp;
+  let s = `<svg width="${L}" height="${H}" role="img" aria-label="Trésorerie cumulée">`;
+  g.forEach(v => { s += `<line x1="${mg.g}" x2="${L - mg.d}" y1="${y(v)}" y2="${y(v)}" stroke="var(--trait)"/><text x="${mg.g - 8}" y="${y(v) + 4}" text-anchor="end">${axeY(v)}</text>`; });
+  series.forEach(z => { s += `<polyline fill="none" stroke="${z.coul}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" points="${z.v.map((v, i) => (x(i) + bande / 2) + "," + y(v)).join(" ")}"/>`; });
+  // étiquettes de fin de ligne, écartées si elles se chevauchent
+  const fins = series.map(z => ({ z, y: y(z.v[z.v.length - 1]) })).sort((a, b) => a.y - b.y);
+  fins.forEach((f, i) => { if (i && f.y - fins[i - 1].ly < 14) f.ly = fins[i - 1].ly + 14; else f.ly = f.y; });
+  const xf = x(mois.length - 1) + bande / 2;
+  fins.forEach(f => { s += `<circle cx="${xf}" cy="${f.y}" r="4" fill="${f.z.coul}" stroke="var(--surface)" stroke-width="2"/><text class="fort" x="${xf + 10}" y="${f.ly + 4}">${court(f.z.v[f.z.v.length - 1])}</text>`; });
+  mois.forEach((m, i) => { const b = `<b>Fin ${esc(moisLong(m))}</b>` + series.map(z => lb(z.p, z.nom, eur(z.v[i]))).join("");
+    s += `<rect class="cible" x="${x(i)}" y="${mg.h}" width="${bande}" height="${hp}" fill="transparent" data-b="${esc(b)}"/>`; });
+  s += axeMois(mois, x, bande, H - mg.b + 16) + "</svg>";
+  $("g-treso").innerHTML = s;
+}
+
+// --- Reste à encaisser : situation à ce jour, sans filtre d'année -------------------------------------------------
+const dev = (v, d) => (Number.isInteger(v) ? nf0 : nf2).format(v) + " " + (d === "EUR" ? "€" : d);
+function reste() {
+  const R = RESTE.filter(r => etat.soc < 0 || r.s === etat.soc), auj = new Date().toISOString().slice(0, 10);
+  const som = l => l.reduce((t, r) => t + r.eur, 0), fact = R.filter(r => r.facture), afact = R.filter(r => !r.facture), echues = fact.filter(r => r.echeance && r.echeance < auj);
+  const total = som(R), treso = OPS.filter(o => etat.soc < 0 || o.s === etat.soc).reduce((t, o) => t + o.eur, 0);
+  const parDevise = Object.entries(R.reduce((t, r) => (t[r.devise] = (t[r.devise] || 0) + r.montant, t), {})).map(([d, v]) => dev(Math.round(v), d)).join(" + ");
+  const cl = {}; R.forEach(r => { const c = cl[r.client] = cl[r.client] || { f: 0, a: 0, l: [] }; c[r.facture ? "f" : "a"] += r.eur; c.l.push(r); });
+  const tri = Object.entries(cl).sort((a, b) => (b[1].f + b[1].a) - (a[1].f + a[1].a)), k = grp() ? 0 : 1;
+  $("carte-reste").hidden = !RESTE.length;
+  $("n-reste").textContent = R.length ? `Ce que les clients doivent encore payer, d'après la liste du ${D.genere}. Situation à ce jour : le filtre « Année » ne s'applique pas. Les montants en CHF sont convertis à ${D.taux_reste.toLocaleString("fr-FR")} € pour 1 CHF.` : "Rien à encaisser sur cette sélection : toutes les créances en cours sont chez Bumpslab.";
+  $("leg-reste").innerHTML = R.length ? `<span><i class="pastille ${pa(k)}"></i>Facturé, en attente de paiement</span><span><i class="pastille ${pa(k)} pale"></i>Reste à facturer</span>` : "";
+  const t = R.length ? [
+    ["Reste à encaisser", eur(total), `<span>${parDevise}</span><span>${tri.length} clients</span>`],
+    ["Déjà facturé, en attente de paiement", eur(som(fact)), `<span>${fact.length} facture${fact.length > 1 ? "s" : ""}, dont ${echues.length} échue${echues.length > 1 ? "s" : ""} (${eur(som(echues))})</span>`],
+    ["Reste à facturer", eur(som(afact)), `<span>${afact.length} montant${afact.length > 1 ? "s" : ""} chez ${new Set(afact.map(r => r.client)).size} clients</span>`],
+    ["Trésorerie si tout est encaissé", eur(treso + total), `<span>Trésorerie actuelle : ${eur(treso)}</span>`],
+  ] : [];
+  $("tu-reste").innerHTML = t.map(([l, v, d]) => `<div class="tuile"><div class="lib">${l}</div><div class="val">${v}</div><div class="det">${d}</div></div>`).join("");
+  const max = Math.max(1, ...tri.map(([, c]) => c.f + c.a));
+  $("g-reste").innerHTML = tri.map(([nom, c]) => {
+    const b = `<b>${esc(nom)}</b>` + c.l.map(r => lb(r.facture ? pa(k) : pa(k) + " pale", r.facture ? "Facture " + r.facture : "À facturer", dev(r.montant, r.devise))).join("") + lb("", "Total en euros", eur(c.f + c.a));
+    const seg = [["f", ""], ["a", " pale"]].filter(([x]) => c[x] > 0).map(([x, cls]) => `<i class="${cls.trim()}" style="width:${Math.max(0.4, 100 * c[x] / max)}%;background:${coul(k)}"></i>`).join("");
+    return `<div class="ligne" data-b="${esc(b)}"><div class="nom">${esc(nom)}</div><div class="piste">${seg}</div><div class="v">${eur(c.f + c.a)}</div></div>`; }).join("");
+  const etatLigne = r => !r.facture ? `<span class="etat c">À facturer</span>` : r.echeance && r.echeance < auj ? `<span class="etat p">Facture ${esc(r.facture)}, échue depuis le ${jour(r.echeance)}</span>` : `<span class="etat">Facture ${esc(r.facture)}${r.echeance ? ", à payer avant le " + jour(r.echeance) : ""}</span>`;
+  $("t-reste").innerHTML = R.length ? `<tr><th>Client</th><th class="n">Montant</th><th class="n">En euros</th><th>État</th><th>Détail</th></tr>` +
+    tri.flatMap(([, c]) => c.l).map(r => `<tr><td>${esc(r.client)}</td><td class="n">${dev(r.montant, r.devise)}</td><td class="n">${eur(r.eur)}</td><td>${etatLigne(r)}</td><td class="long">${esc(r.note)}</td></tr>`).join("") +
+    `<tr class="total"><td>Total</td><td class="n">${parDevise}</td><td class="n">${eur(total)}</td><td></td><td></td></tr>` : "";
+}
+
+// --- Reste à payer ----------------------------------------------------------------------------------------------
+function payer() {
+  const filtre = r => etat.soc < 0 || r.s === etat.soc, R = PAYER.filter(filtre), total = R.reduce((t, r) => t + r.eur, 0);
+  const aEncaisser = RESTE.filter(filtre).reduce((t, r) => t + r.eur, 0), treso = OPS.filter(filtre).reduce((t, o) => t + o.eur, 0);
+  $("carte-payer").hidden = !R.length;
+  $("n-payer").textContent = `${R.length} ligne${R.length > 1 ? "s" : ""}, ${eur(total)}`;
+  $("tu-payer").innerHTML = [
+    ["Reste à payer", eur(total), `<span>${[...new Set(R.map(r => r.qui))].join(", ")}</span>`],
+    ["Trésorerie après encaissements et paiements", eur(treso + aEncaisser - total), `<span>${eur(treso)} en banque + ${eur(aEncaisser)} à encaisser − ${eur(total)} à payer</span>`],
+  ].map(([l, v, d]) => `<div class="tuile"><div class="lib">${l}</div><div class="val">${v}</div><div class="det">${d}</div></div>`).join("");
+  $("t-payer").innerHTML = `<tr><th>À qui</th><th class="n">Montant</th><th>Échéance</th><th>Catégorie</th><th>D'où vient le chiffre</th></tr>` +
+    R.map(r => `<tr><td>${esc(r.qui)}</td><td class="n">${eur(r.eur)}</td><td>${esc(r.echeance)}</td><td>${esc(r.cat)}</td><td class="long">${esc(r.note)}</td></tr>`).join("") +
+    `<tr class="total"><td>Total</td><td class="n">${eur(total)}</td><td></td><td></td><td></td></tr>`;
+}
+
+// --- Prévisionnel : calculé dans l'Excel pour trois scénarios, la page ne fait que l'afficher ---------------------
+const PV = D.prev, HYP = PV.hyp;
+const SCEN_NOTE = { "Pondéré": "chaque ligne de client compte pour sa probabilité (80 %, 50 %, 25 %), plus les clients apportés par l'équipe commerciale" };
+function previsionnel() {
+  const sc = etat.scen, L = PV.lignes.filter(l => l[0] === sc), Q = PV.mois, iSc = PV.scenarios.indexOf(sc);
+  const sec = s => L.filter(l => l[1] === s), som = ls => Q.map((_, i) => ls.reduce((t, l) => t + l[3][i], 0)), tot = a => a.reduce((t, v) => t + v, 0);
+  const ca = sec("Chiffre d'affaires"), ch = sec("Charges"), IS = som(sec("Impôt")), TR = sec("Trésorerie")[0][3];
+  const CA = som(ca), CH = som(ch), RES = CA.map((v, i) => v - CH[i]);
+  const AN = PV.annees, qAn = Q.map(q => +q.slice(0, 4)), parAn = v => AN.map(a => v.reduce((t, x, i) => t + (qAn[i] === a ? x : 0), 0)), finAn = v => AN.map(a => v[qAn.lastIndexOf(a)]);
+  const CAa = parAn(CA), CHa = parAn(CH), REa = parAn(RES), ISa = parAn(IS), NEa = REa.map((v, i) => v - ISa[i]), TRa = finAn(TR);
+  const suite = v => AN.slice(1).map((a, i) => `${a} : ${eur(v[i + 1])}`).join(" · ");
+  $("h-prev").textContent = `Prévisionnel ${AN[0]}${AN.length > 1 ? "–" + AN[AN.length - 1] : ""} de Bumpslab`;
+  const depart = HYP.ouverture_banque + HYP.ouverture_a_encaisser - HYP.ouverture_a_payer;
+  // 2026 réalisé : encaissements clients des deux sociétés par trimestre ; le reste à encaisser s'ajoute au dernier
+  const R26 = Array(12).fill(0); OPS.forEach(o => { if (o.a === 2026 && o.nat === "Encaissement client") R26[+o.m.slice(5) - 1] += o.eur; });
+  const aEnc = RESTE.reduce((t, r) => t + r.eur, 0), enc26 = tot(R26);
+  const note = SCEN_NOTE[sc] || ""; $("f-scen").parentNode.hidden = PV.scenarios.length < 2;
+  $("n-prev").textContent = `${PV.scenarios.length > 1 ? `Scénario « ${sc} » : ${note}` : note.charAt(0).toUpperCase() + note.slice(1)}. Montants en euros hors taxes, calculés dans l'Excel à partir des fichiers previsionnel_*.csv.`;
+  $("tu-prev").innerHTML = [
+    [`Chiffre d'affaires ${AN[0]}`, eur(CAa[0]), `<span>${suite(CAa)}</span><span>2026 : ${eur(enc26)} encaissés + ${eur(aEnc)} à encaisser</span>`],
+    [`Charges ${AN[0]}`, eur(CHa[0]), `<span>${suite(CHa)}</span>`],
+    [`Résultat avant impôt ${AN[0]}`, eur(REa[0]), `<span>${suite(REa)}</span><span>Impôt estimé ${AN[0]} : ${eur(ISa[0])}</span>`],
+    [`Résultat net ${AN[0]}`, eur(NEa[0]), `<span>${suite(NEa)}</span>`],
+    [`Trésorerie de Bumpslab fin ${AN[AN.length - 1]}`, eur(TRa[TRa.length - 1]), `<span>Fin ${AN[0]} : ${eur(TRa[0])}</span><span>Départ : ${eur(depart)}</span>`],
+  ].map(([l, v, d]) => `<div class="tuile"><div class="lib">${l}</div><div class="val">${v}</div><div class="det">${d}</div></div>`).join("");
+  // style d'une série : la certitude se lit à l'intensité (trois tons de la même teinte), le commercial a sa propre teinte
+  const style = (g, i) => g === "Apport des commerciaux" ? { c: "var(--s1)", o: 1 } : { c: "var(--s3)", o: [1, .58, .3][Math.min(i, 2)] };
+  const pastille = z => `<i class="pastille" style="background:${z.c};opacity:${z.o}"></i>`;
+  // Réalisé depuis le début de l'activité, au moment où les missions ont été faites et non où l'argent est arrivé :
+  // chaque deal gagné du CRM (hors taxes) est réparti jour par jour entre le début et la fin de sa prestation.
+  const mission = {}; DEALS.filter(d => d.statut === "Gagné").forEach(d => { const t0 = Date.parse(d.debut + "T00:00:00Z"), n = Math.round((Date.parse(d.fin + "T00:00:00Z") - t0) / 864e5) + 1;
+    for (let k = 0; k < n; k++) { const m = new Date(t0 + k * 864e5).toISOString().slice(0, 7); mission[m] = (mission[m] || 0) + d.eur / n; } });
+  const reel = {}; LISSE.forEach(o => { if (o.nat === "Encaissement client") reel[o.m] = (reel[o.m] || 0) + o.eur; });   // encaissé, pour comparaison dans la bulle
+  const dernier = OPS[OPS.length - 1].m, premier = [OPS[0].m, ...Object.keys(mission)].sort()[0], passes = entre(premier, Q[0]).slice(0, -1);
+  const gris = { c: "var(--encre3)", o: 1 };
+  const cols = passes.map(m => ({ m, an: +m.slice(0, 4), reel: true, seg: [{ nom: "Missions réalisées (CRM, hors taxes)", v: mission[m] || 0, ...gris }] }))
+    .concat(Q.map((q, i) => ({ m: q, an: qAn[i], prevu: true, seg: ca.map((l, j) => ({ nom: l[2], v: l[3][i], ...style(l[2], j) })) })));
+  cols.forEach(c => { c.total = tot(c.seg.map(z => z.v)); });
+  const tous = cols.map((c, i) => [i, c.total]), fin = cols.length - 1;
+  // Lissage par régression locale (LOESS) : pour chaque mois, une droite est ajustée sur les mois voisins, pondérés
+  // (1 − d³)³ selon leur distance d ramenée à la demi-fenêtre ; on garde la valeur de cette droite au mois considéré.
+  // Contrairement à une moyenne glissante, un gros mois n'entre et ne sort pas d'un coup : la courbe ne zigzague pas.
+  const DEMI = 9, lissee = tous.map(([i]) => { let w0 = 0, wx = 0, wy = 0, wxx = 0, wxy = 0;
+    tous.forEach(([j, v]) => { const d = Math.abs(j - i) / DEMI; if (d >= 1) return; const w = (1 - d ** 3) ** 3; w0 += w; wx += w * j; wy += w * v; wxx += w * j * j; wxy += w * j * v; });
+    const den = w0 * wxx - wx * wx, b = Math.abs(den) < 1e-9 ? 0 : (w0 * wxy - wx * wy) / den; return Math.max(0, (wy - b * wx) / w0 + b * i); });
+  const T = { f: i => lissee[i] };
+  $("n-tend").textContent = `Réalisé : les ${DEALS.filter(d => d.statut === "Gagné").length} deals gagnés du CRM, hors taxes, répartis sur les mois de chaque mission (du début à la fin de la prestation) et non à la date où l'argent est arrivé. La courbe pleine est une tendance lissée : pour chaque mois, elle tient compte des ${DEMI} mois d'avant et d'après, les plus proches pesant le plus. Elle passe de ${eur(T.f(passes.length - 1))} par mois en ${moisLong(passes[passes.length - 1])} à ${eur(T.f(fin))} en ${moisLong(cols[fin].m)}.`;
+  const trait = (st, lib, c = "var(--encre)") => `<span><i style="display:inline-block;width:18px;border-top:2px ${st} ${c}"></i>${lib}</span>`;
+  $("leg-prev").innerHTML = `<span>${pastille(gris)}Missions réalisées (CRM)</span>` + ca.map((l, i) => `<span>${pastille(style(l[2], i))}${esc(l[2])}</span>`).join("") + trait("solid", "Tendance lissée");
+  const g = graduations(Math.max(1, ...cols.map(c => c.total))), max = g[g.length - 1];
+  const W = Math.max($("g-prev").parentNode.clientWidth, 760), H = 360, mg = { g: 54, d: 58, h: 38, b: 44 }, hp = H - mg.h - mg.b;
+  const bande = (W - mg.g - mg.d) / cols.length, lw = Math.min(40, Math.max(5, bande * 0.62)), y = v => mg.h + hp - v / max * hp, xc = i => mg.g + (i + .5) * bande;
+  let s = `<svg width="${W}" height="${H}" role="img" aria-label="Chiffre d'affaires par mois depuis le début de l'activité, réalisé puis prévu, avec la tendance">`;
+  g.forEach(v => { s += `<line x1="${mg.g}" x2="${W - mg.d}" y1="${y(v)}" y2="${y(v)}" stroke="var(--trait)"/><text x="${mg.g - 8}" y="${y(v) + 4}" text-anchor="end">${axeY(v)}</text>`; });
+  cols.forEach((c, i) => {
+    const x = mg.g + i * bande + (bande - lw) / 2, actifs = c.seg.filter(z => z.v / max * hp >= 0.5); let haut = y(0);
+    actifs.forEach((z, j) => { const h = z.v / max * hp; haut -= h; const hh = Math.max(1, h - (j ? 2 : 0));
+      s += j === actifs.length - 1 ? `<path d="${barre(x, haut, lw, hh, 3, true)}" fill="${z.c}" fill-opacity="${z.o}"/>` : `<rect x="${x}" y="${haut}" width="${lw}" height="${hh}" fill="${z.c}" fill-opacity="${z.o}"/>`; });
+    if (c.prevu && !cols[i - 1].prevu) s += `<line x1="${mg.g + i * bande}" x2="${mg.g + i * bande}" y1="4" y2="${H - mg.b + 34}" stroke="var(--encre3)" stroke-dasharray="3 3"/><text x="${mg.g + i * bande - 8}" y="14" text-anchor="end">Réalisé</text><text x="${mg.g + i * bande + 8}" y="14">Prévu</text>`;
+  });
+  const ligne = (f, extra) => `<polyline fill="none" stroke-linejoin="round" stroke-linecap="round" points="${cols.map((_, i) => xc(i) + "," + y(f(i))).join(" ")}" ${extra}/>`;
+  s += ligne(T.f, `stroke="var(--surface)" stroke-width="5"`) + ligne(T.f, `stroke="var(--encre)" stroke-width="2"`);
+  s += `<circle cx="${xc(fin)}" cy="${y(T.f(fin))}" r="4" fill="var(--encre)" stroke="var(--surface)" stroke-width="2"/><text class="fort" x="${xc(fin) + 10}" y="${y(T.f(fin)) + 4}">${court(T.f(fin))}</text>`;
+  cols.forEach((c, i) => {
+    const b = `<b>${esc(moisLong(c.m))}</b>` + c.seg.filter(z => z.v || c.seg.length === 1).map(z => `<div class="l"><span><i class="pastille" style="background:${z.c};opacity:${z.o}"></i>${esc(z.nom)}</span><b>${eur(z.v)}</b></div>`).join("") + (c.prevu ? lb("", "Total du mois", eur(c.total)) : lb("", "Encaissé en banque ce mois-là", eur(reel[c.m] || 0))) + lb("", "Tendance lissée", eur(T.f(i)));
+    s += `<rect class="cible" x="${mg.g + i * bande}" y="${mg.h}" width="${bande}" height="${hp}" fill="transparent" data-b="${esc(b)}"/>`;
+  });
+  $("g-prev").innerHTML = s + `<line x1="${mg.g}" x2="${W - mg.d}" y1="${y(0)}" y2="${y(0)}" stroke="var(--encre3)"/>` + axeMois(cols.map(c => c.m), i => mg.g + i * bande, bande, H - mg.b + 16) + "</svg>";
+  // compte de résultat : les trimestres de chaque année, suivis du total de l'année
+  const colonnes = AN.flatMap(a => Q.map((_, i) => i).filter(i => qAn[i] === a).map(i => ({ i })).concat([{ an: a }]));
+  const val = (v, c, fin) => c.an ? (fin ? v[qAn.lastIndexOf(c.an)] : v.reduce((t, x, i) => t + (qAn[i] === c.an ? x : 0), 0)) : v[c.i];
+  const cel = (x, c, o) => `<td class="n ${c.an ? "an" : ""} ${o.signe && x >= 0 ? "plus" : ""}">${o.signe ? (x >= 0 ? "+" : "−") + eur(Math.abs(x)) : eur(x)}</td>`;
+  const rang = (lib, v, o = {}) => `<tr class="${o.cls || ""}"${o.note ? ` data-b="${esc(esc(o.note))}"` : ""}><td>${o.p || ""}${esc(lib)}</td>${colonnes.map(c => cel(val(v, c, o.fin), c, o)).join("")}</tr>`;
+  const titre = t => `<tr class="sous"><td colspan="${colonnes.length + 1}">${t}</td></tr>`;
+  $("t-prev").innerHTML = `<tr><th></th>${colonnes.map(c => `<th class="n ${c.an ? "an" : ""}">${c.an ? "Total " + c.an : MOIS[+Q[c.i].slice(5) - 1] + " " + Q[c.i].slice(2, 4)}</th>`).join("")}</tr>` +
+    titre("Chiffre d'affaires") + ca.map((l, i) => rang(l[2], l[3], { p: pastille(style(l[2], i)) + " " })).join("") + rang("Total du chiffre d'affaires", CA, { cls: "total" }) +
+    titre("Charges") + ch.map(l => rang(l[2], l[3], { note: l[4] })).join("") + rang("Total des charges", CH, { cls: "total" }) +
+    titre("Résultat") + rang("Résultat avant impôt", RES, { signe: true }) + rang("Impôt sur les sociétés (estimé)", IS, { note: sec("Impôt")[0][4] }) + rang("Résultat net", RES.map((v, i) => v - IS[i]), { cls: "total", signe: true }) +
+    rang("Trésorerie de Bumpslab en fin de mois", TR, { fin: true, note: sec("Trésorerie")[0][4] }) +
+    `<tr><td>Effectif, gérants compris</td>${colonnes.map(c => `<td class="n ${c.an ? "an" : ""}">${c.an ? "" : PV.effectif[c.i].toLocaleString("fr-FR")}</td>`).join("")}</tr>`;
+  $("t-prev-com").innerHTML = `<tr><th>Qui</th><th>Statut</th><th>Arrivée</th><th>Départ</th><th class="n">Coût chargé / mois</th><th class="n">Rendez-vous / semaine</th><th class="n">Signature</th><th class="n">Clients / mois</th></tr>` +
+    PV.equipe.map(e => `<tr><td class="long"${e[7] ? ` data-b="${esc(esc(e[7]))}"` : ""}>${esc(e[0])}</td><td>${esc(e[1])}</td><td>${esc(moisLong(e[2]))}</td><td>${esc(moisLong(e[3]))}</td><td class="n">${eur(e[4])}</td><td class="n">${e[5].toLocaleString("fr-FR")}</td><td class="n">${Math.round(100 * e[6])} %</td><td class="n">${(e[5] * 52 / 12 * e[6]).toLocaleString("fr-FR", { maximumFractionDigits: 2 })}</td></tr>`).join("");
+  // hypothèses de chiffre d'affaires, avec ce que les mêmes clients ont réellement payé en 2026
+  const paye = {}; OPS.forEach(o => { if (o.a === 2026 && o.nat === "Encaissement client") paye[o.client] = (paye[o.client] || 0) + o.eur; });
+  const du = {}; RESTE.forEach(r => { du[r.client] = (du[r.client] || 0) + r.eur; });
+  const tr = AN.map(() => 0); let tp = 0;
+  const com = ca.find(l => l[2] === "Apport des commerciaux"), comAn = com ? parAn(com[3]) : null;
+  $("t-prev-ca").innerHTML = `<tr><th>Groupe</th><th>Client</th><th class="n">Montant</th><th>Rythme</th><th class="n">Probabilité</th>${AN.map(a => `<th class="n">Retenu ${a}</th>`).join("")}<th class="n">Payé ou dû en 2026</th></tr>` +
+    PV.ca.map(r => { const noms = r[7] ? r[7].split("|") : [], reel = noms.reduce((t, n) => t + (paye[n] || 0) + (du[n] || 0), 0); tp += reel; r[10][iSc].forEach((x, k) => tr[k] += x);
+      return `<tr><td>${esc(r[0])}</td><td class="long"${r[8] ? ` data-b="${esc(esc(r[8]))}"` : ""}>${esc(r[2])}</td><td class="n">${eur(r[3])}</td><td>${r[4] === "ponctuel" ? "une fois, " + esc(moisLong(r[5])) : "par trimestre"}</td><td class="n">${Math.round(100 * r[1])} %</td>${r[10][iSc].map(x => `<td class="n">${eur(x)}</td>`).join("")}<td class="n">${noms.length ? eur(reel) : "nouveau"}</td></tr>`; }).join("") +
+    (comAn ? (comAn.forEach((x, k) => tr[k] += x), `<tr><td>Apport des commerciaux</td><td class="long">${HYP.clients_signes.toLocaleString("fr-FR")} clients signés (voir les hypothèses ci-dessous)</td><td class="n"></td><td>montée en charge</td><td class="n"></td>${comAn.map(x => `<td class="n">${eur(x)}</td>`).join("")}<td class="n">nouveau</td></tr>`) : "") +
+    `<tr class="total"><td>Total</td><td></td><td></td><td></td><td></td>${tr.map(x => `<td class="n">${eur(x)}</td>`).join("")}<td class="n">${eur(tp)}</td></tr>`;
+  const pal = String(HYP.profil_trimestres).split("|").map(v => eur(+v));
+  $("l-prev").innerHTML = [
+    `Cycle d'un client apporté par l'équipe commerciale : il commence à payer ${HYP.delai_mois} mois après le premier contact, puis ${pal.join(", puis ")} par trimestre ; ensuite il reste ${eur(+HYP.maintenance_trimestre)} par trimestre de support. Sur la période, ${HYP.clients_signes.toLocaleString("fr-FR")} clients sont signés ; fin ${AN[AN.length - 1]}, ${HYP.clients_en_deploiement_fin.toLocaleString("fr-FR")} sont en déploiement et ${HYP.clients_en_maintien_fin.toLocaleString("fr-FR")} en support.`,
+    `Devise : ${Math.round(100 * HYP.part_chf)} % du chiffre d'affaires est facturé en francs suisses, convertis à ${HYP.taux_chf.toLocaleString("fr-FR")} € pour 1 CHF. Les colonnes « Montant » donnent les montants saisis ; les montants retenus sont multipliés par ${HYP.coefficient_devise.toLocaleString("fr-FR")}.`,
+    `Effectif : les logiciels et les frais administratifs sont chiffrés pour ${HYP.effectif_base} personnes et augmentent en proportion de chaque recrue présente.`,
+    `Smartketing : ${eur(HYP.dividendes_smartketing)} de dividendes doivent en sortir en 2027, sur ${eur(HYP.tresorerie_smartketing)} en banque. Il lui resterait ${eur(HYP.tresorerie_smartketing - HYP.dividendes_smartketing)} pour ses frais de clôture. Ces dividendes s'ajoutent à la rémunération versée par Bumpslab et ne passent pas dans ses comptes.`,
+    `Trésorerie de départ : ${eur(HYP.ouverture_banque)} en banque, plus ${eur(HYP.ouverture_a_encaisser)} à encaisser, moins ${eur(HYP.ouverture_a_payer)} à payer. Décembre 2026 n'est pas modélisé.`,
+    `Impôt sur les sociétés : ${Math.round(100 * HYP.is_taux_reduit)} % jusqu'à ${eur(HYP.is_plafond_reduit)} de résultat, ${Math.round(100 * HYP.is_taux_normal)} % au-delà.`,
+    `Survolez une ligne de charge du tableau pour voir d'où vient son montant.`,
+  ].map(t => `<li>${esc(t)}</li>`).join("");
+}
+
+// --- Barres horizontales (clients, catégories) ------------------------------------------------------------------
+function barresH(cible, lignes) {
+  const max = Math.max(1, ...lignes.map(l => l.v[0] + l.v[1]));
+  $(cible).innerHTML = lignes.map(l => {
+    const t = l.v[0] + l.v[1];
+    const seg = [0, 1].filter(k => l.v[k] > 0).map(k => `<i style="width:${Math.max(0.4, 100 * l.v[k] / max)}%;background:${coul(k)}"></i>`).join("");
+    return `<div class="ligne" data-b="${esc(l.b)}"><div class="nom">${esc(l.nom)}</div><div class="piste">${seg}</div><div class="v">${eur(t)}</div></div>`;
+  }).join("") || `<p class="note">Rien sur cette sélection.</p>`;
+}
+function graphClients() {
+  const g = {};
+  opsVue().filter(o => o.nat === "Encaissement client").forEach(o => { const c = g[o.client] = g[o.client] || { v: [0, 0], n: 0, a: "9999", z: "0000" }; c.v[ix(o.s)] += o.eur; if (o.ret) return; c.n++; if (o.d < c.a) c.a = o.d; if (o.d > c.z) c.z = o.d; });
+  const tri = Object.entries(g).sort((a, b) => (b[1].v[0] + b[1].v[1]) - (a[1].v[0] + a[1].v[1]));
+  const total = tri.reduce((t, [, c]) => t + c.v[0] + c.v[1], 0);
+  const lignes = tri.slice(0, 16).map(([nom, c]) => ({ nom, v: c.v, b: `<b>${esc(nom)}</b>` + [0, 1].filter(k => c.v[k] > 0).map(k => lb(pa(k), grp() ? "Encaissé" : NOM[k], eur(c.v[k]))).join("") + lb("", "Part des encaissements", Math.round(1000 * (c.v[0] + c.v[1]) / total) / 10 + " %") + lb("", c.n + " paiement" + (c.n > 1 ? "s" : ""), jour(c.a) + " → " + jour(c.z)) }));
+  if (tri.length > 16) { const r = tri.slice(16), v = [0, 1].map(k => r.reduce((t, [, c]) => t + c.v[k], 0));
+    lignes.push({ nom: `${r.length} autres clients`, v, b: `<b>${r.length} autres clients</b>` + r.map(([n, c]) => lb("", n, eur(c.v[0] + c.v[1]))).join("") }); }
+  $("n-clients").textContent = `${tri.length} payeurs, ${eur(total)}`;
+  barresH("g-clients", lignes);
+}
+function graphDepenses() {
+  const g = {};
+  opsVue().filter(o => o.sortie).forEach(o => { const c = g[o.cat] = g[o.cat] || { v: [0, 0], qui: {} }; c.v[ix(o.s)] -= o.eur; c.qui[o.qui] = (c.qui[o.qui] || 0) - o.eur; });
+  const tri = Object.entries(g).sort((a, b) => (b[1].v[0] + b[1].v[1]) - (a[1].v[0] + a[1].v[1]));
+  const total = tri.reduce((t, [, c]) => t + c.v[0] + c.v[1], 0);
+  $("n-depenses").textContent = eur(total);
+  barresH("g-depenses", tri.map(([nom, c]) => { const top = Object.entries(c.qui).sort((a, b) => b[1] - a[1]).slice(0, 6);
+    return { nom, v: c.v.map(v => Math.max(0, v)), b: `<b>${esc(nom)}</b>` + lb("", "Part des dépenses", Math.round(1000 * (c.v[0] + c.v[1]) / total) / 10 + " %") + top.map(([n, v]) => lb("", n, eur(v))).join("") }; }));
+}
+
+// --- Synthèse par année -----------------------------------------------------------------------------------------
+function tableAnnees() {
+  const S = socs(), annees = etat.an ? [etat.an] : ANNEES;
+  let h = `<tr><th>Année</th><th>Société</th><th class="n">Encaissé clients</th><th class="n">Autres entrées</th><th class="n">Dépensé</th><th class="n">Solde</th><th class="n">Deals gagnés HT</th><th class="n">Clients payeurs</th></tr>`;
+  const ligne = (lib, soc, o, d, cls = "") => { const enc = o.filter(x => x.nat === "Encaissement client").reduce((t, x) => t + x.eur, 0), ent = o.filter(x => !x.sortie).reduce((t, x) => t + x.eur, 0), sor = -o.filter(x => x.sortie).reduce((t, x) => t + x.eur, 0);
+    return `<tr class="${cls}"><td>${lib}</td><td>${soc}</td><td class="n">${eur(enc)}</td><td class="n">${eur(ent - enc)}</td><td class="n">${eur(sor)}</td><td class="n ${ent - sor >= 0 ? "plus" : ""}">${ent - sor >= 0 ? "+" : "−"}${eur(Math.abs(ent - sor))}</td><td class="n">${eur(d.filter(x => x.statut === "Gagné").reduce((t, x) => t + x.eur, 0))}</td><td class="n">${new Set(o.filter(x => x.nat === "Encaissement client").map(x => x.client)).size}</td></tr>`; };
+  annees.forEach(a => S.forEach(k => { const o = base().filter(x => x.a === a && (grp() || x.s === k)), d = DEALS.filter(x => +x.debut.slice(0, 4) === a && (grp() || x.s === k));
+    if (o.length || d.length) h += ligne(a, `<span class="etat0"><i class="pastille ${pa(k)}"></i>${nom(k)}</span>`, o, d); }));
+  h += ligne("Total", grp() ? "Groupe" : NOM[etat.soc], opsVue(), deals(), "total");
+  $("t-annees").innerHTML = h;
+}
+
+// --- Paiements étalés -------------------------------------------------------------------------------------------
+function tableEtal() {
+  const e = ETAL.filter(x => x.op && (etat.soc < 0 || x.op.s === etat.soc));
+  $("n-etal").textContent = `${new Set(e.map(x => x.id)).size} paiements étalés, ${eur(e.reduce((t, x) => t + x.part, 0))}`;
+  const rf = {}; D.refact.filter(r => etat.soc < 0 || r[1] === etat.soc).forEach(r => { const k = r[2] + "|" + r[3] + "|" + r[1]; const x = rf[k] = rf[k] || { client: r[2], cat: r[3], s: r[1], t: 0, du: r[0], au: r[0], note: r[5] }; x.t += r[4]; if (r[0] < x.du) x.du = r[0]; if (r[0] > x.au) x.au = r[0]; });
+  $("t-refact").innerHTML = `<tr><th>Client</th>${grp() ? "" : "<th>Société</th>"}<th>Dépense</th><th class="n">Montant retiré</th><th>Période</th><th>Pourquoi</th></tr>` +
+    Object.values(rf).map(x => `<tr><td>${esc(x.client)}</td>${grp() ? "" : `<td><span class="etat0"><i class="pastille ${P[x.s]}"></i>${NOM[x.s]}</span></td>`}<td>${esc(x.cat)}</td><td class="n">${eur(x.t)}</td><td>${esc(moisLong(x.du))} → ${esc(moisLong(x.au))}</td><td class="long">${esc(x.note)}</td></tr>`).join("");
+  $("t-etal").innerHTML = `<tr><th>Payé le</th><th>Payé depuis</th><th>Bénéficiaire</th><th class="n">Montant étalé</th><th>Réparti sur</th><th class="n">Par mois</th><th>Catégorie</th><th>Pourquoi</th></tr>` +
+    e.map(x => `<tr><td>${jour(x.op.d)}</td><td>${grp() ? esc(x.op.compte) : `<span class="etat0"><i class="pastille ${P[x.op.s]}"></i>${NOM[x.op.s]}</span>`}</td><td>${esc(x.op.qui)}</td><td class="n">${eur(x.part)}</td><td>${esc(moisLong(x.du))} → ${esc(moisLong(x.au))} (${x.mois.length} mois)</td><td class="n">${eur(x.part / x.mois.length)}</td><td>${esc(x.cat || x.op.cat)}</td><td class="long">${esc(x.note)}</td></tr>`).join("");
+}
+
+// --- Frise des clients ------------------------------------------------------------------------------------------
+function frise() {
+  const dl = DEALS.filter(d => (etat.soc < 0 || d.s === etat.soc) && (etat.perdus || groupeStatut(d.statut) !== "p"));
+  const cl = {}; dl.forEach(d => { const c = cl[d.client] = cl[d.client] || { d: [], a: d.debut, g: 0 }; c.d.push(d); if (d.debut < c.a) c.a = d.debut; if (d.statut === "Gagné") c.g += d.eur; });
+  const rangs = Object.entries(cl).sort((a, b) => a[1].a < b[1].a ? -1 : a[1].a > b[1].a ? 1 : b[1].g - a[1].g);
+  $("leg-frise").innerHTML = `<span><i class="pastille ${pa(etat.soc)}"></i>Deal gagné</span><span><i class="pastille contour"></i>En cours de négociation</span>` + (etat.perdus ? `<span><i class="pastille" style="background:var(--neutre)"></i>Perdu ou abandonné</span>` : "");
+  $("n-frise").textContent = `${rangs.length} clients, classés par date du premier deal. Une barre couvre la durée de la prestation ; le montant à droite est le total gagné, hors taxes.`;
+  const t = iso => Date.parse(iso + "T00:00:00Z") / 864e5, t0 = t("2024-06-01"), t1 = Math.max(...DEALS.map(d => t(d.fin))) + 20;
+  const L = Math.max($("g-frise").parentNode.clientWidth, 760), mg = { g: 150, d: 78, h: 26 }, hl = 22, H = mg.h + rangs.length * hl + 8;
+  const x = j => mg.g + (j - t0) / (t1 - t0) * (L - mg.g - mg.d);
+  let s = `<svg width="${L}" height="${H}" role="img" aria-label="Frise des deals par client">`;
+  for (let y = 2024; y <= 2027; y++) for (let q = 0; q < 4; q++) { const j = t(`${y}-${String(q * 3 + 1).padStart(2, "0")}-01`); if (j < t0 || j > t1) continue;
+    s += `<line x1="${x(j)}" x2="${x(j)}" y1="${mg.h - 6}" y2="${H}" stroke="var(--trait)"/>` + (q === 0 ? `<text class="fort" x="${x(j) + 4}" y="12">${y}</text>` : `<text x="${x(j) + 4}" y="12">${MOIS[q * 3].replace(".", "")}</text>`); }
+  const auj = t(new Date().toISOString().slice(0, 10)); if (auj < t1) s += `<line x1="${x(auj)}" x2="${x(auj)}" y1="${mg.h - 6}" y2="${H}" stroke="var(--encre3)"/>`;
+  rangs.forEach(([nom, c], i) => {
+    const y = mg.h + i * hl;
+    if (i % 2) s += `<rect x="0" y="${y}" width="${L}" height="${hl}" fill="var(--encre)" fill-opacity=".025"/>`;
+    s += `<text x="${mg.g - 10}" y="${y + 15}" text-anchor="end">${esc(nom.length > 21 ? nom.slice(0, 20) + "…" : nom)}</text><text class="fort" x="${L - 4}" y="${y + 15}" text-anchor="end">${c.g ? court(c.g) : ""}</text>`;
+    c.d.slice().sort((a, b) => groupeStatut(b.statut).localeCompare(groupeStatut(a.statut))).forEach(d => {
+      const g = groupeStatut(d.statut), x1 = x(t(d.debut)), w = Math.max(5, x(t(d.fin) + 1) - x1 - 2);
+      const c0 = coul(d.s);
+      const b = `<b>${esc(d.deal)}</b>` + lb(g === "g" ? pa(d.s) : "", d.statut, grp() ? d.type : d.type + " · " + NOM[d.s]) + lb("", "Montant HT", nf0.format(d.montant) + " " + (d.devise === "EUR" ? "€" : d.devise) + (d.devise !== "EUR" ? " (" + eur(d.eur) + ")" : "")) + lb("", "Prestation", jour(d.debut) + " → " + jour(d.fin));
+      s += g === "g" ? `<rect x="${x1}" y="${y + 6}" width="${w}" height="10" rx="3" fill="${c0}" data-b="${esc(b)}"/>`
+        : g === "c" ? `<rect x="${x1 + 1}" y="${y + 6.75}" width="${Math.max(3, w - 2)}" height="8.5" rx="3" fill="${c0}" fill-opacity=".15" stroke="${c0}" stroke-width="1.5" data-b="${esc(b)}"/>`
+        : `<rect x="${x1}" y="${y + 6}" width="${w}" height="10" rx="3" fill="var(--neutre)" data-b="${esc(b)}"/>`;
+    });
+  });
+  $("g-frise").innerHTML = s + "</svg>";
+}
+
+// --- Tables -----------------------------------------------------------------------------------------------------
+function tableDeals() {
+  const dl = deals().slice().sort((a, b) => a.debut < b.debut ? 1 : -1);
+  const g = dl.filter(d => d.statut === "Gagné");
+  $("n-deals").textContent = `${dl.length} deals, dont ${g.length} gagnés pour ${eur(g.reduce((t, d) => t + d.eur, 0))} hors taxes`;
+  $("t-deals").innerHTML = `<tr><th>Début</th><th>Deal</th><th>Statut</th><th>Type</th>${grp() ? "" : "<th>Société</th>"}<th class="n">Montant HT</th><th class="n">En euros</th></tr>` +
+    dl.map(d => `<tr><td>${jour(d.debut)}</td><td class="long">${esc(d.deal)}</td><td><span class="etat ${groupeStatut(d.statut)}">${esc(d.statut)}</span></td><td>${esc(d.type)}</td>${grp() ? "" : `<td>${NOM[d.s]}</td>`}<td class="n">${nf0.format(d.montant)} ${d.devise === "EUR" ? "€" : d.devise}</td><td class="n">${eur(d.eur)}</td></tr>`).join("");
+}
+function tableOps() {
+  const q = etat.q.trim().toLowerCase();
+  const o = ops().filter(x => (!etat.nat || x.nat === etat.nat) && (!etat.cat || x.cat === etat.cat) && (!q || (x.qui + " " + x.client + " " + x.cat + " " + x.lib + " " + x.nat).toLowerCase().includes(q))).reverse();
+  const n = 40, pages = Math.max(1, Math.ceil(o.length / n)); etat.page = Math.min(etat.page, pages - 1);
+  const total = o.reduce((t, x) => t + x.eur, 0);
+  $("p-info").textContent = `${nf0.format(o.length)} opérations · total ${total >= 0 ? "+" : "−"}${eur(Math.abs(total))} · page ${etat.page + 1}/${pages}`;
+  $("p-prec").disabled = etat.page === 0; $("p-suiv").disabled = etat.page >= pages - 1;
+  $("t-ops").innerHTML = `<tr><th>Date</th><th>${grp() ? "Compte" : "Société"}</th><th>Contrepartie</th><th>Catégorie</th><th>Nature</th><th class="n">Montant</th><th class="n">En euros</th></tr>` +
+    o.slice(etat.page * n, etat.page * n + n).map(x => `<tr data-b="${esc(`<b>${esc(x.qui)}</b><div>${esc(x.lib)}</div><div>${esc(x.compte)}</div>`)}"><td>${jour(x.d)}</td><td>${grp() ? esc(x.compte) : `<span class="etat0"><i class="pastille ${P[x.s]}"></i> ${NOM[x.s]}</span>`}</td><td class="long">${esc(x.client && x.client !== x.qui.toUpperCase() ? x.qui + " (" + x.client + ")" : x.qui)}</td><td>${esc(x.cat)}</td><td>${esc(x.nat)}</td><td class="n">${nf2.format(x.montant)} ${x.devise === "EUR" ? "€" : x.devise}</td><td class="n ${x.eur > 0 ? "plus" : "moins"}">${x.eur > 0 ? "+" : ""}${nf2.format(x.eur)} €</td></tr>`).join("");
+}
+
+// --- Assemblage -------------------------------------------------------------------------------------------------
+function tout() { tuiles(); graphMois(); graphTreso(); reste(); payer(); previsionnel(); graphClients(); graphDepenses(); tableAnnees(); tableEtal(); frise(); tableDeals(); tableOps(); }
+function segment(id, cle, conv) {
+  $(id).addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; etat[cle] = conv(b.dataset.v); etat.page = 0;
+    $(id).querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x === b)); tout(); });
+}
+$("f-an").innerHTML = `<button data-v="0" aria-pressed="true">Toutes</button>` + ANNEES.map(a => `<button data-v="${a}" aria-pressed="false">${a}</button>`).join("");
+$("f-scen").innerHTML = PV.scenarios.map(s => `<button data-v="${esc(s)}" aria-pressed="${s === etat.scen}">${esc(s)}</button>`).join("");
+segment("f-scen", "scen", String); segment("f-soc", "soc", Number); segment("f-an", "an", Number); segment("f-vue", "vue", String);
+$("s-nat").innerHTML = `<option value="">Toutes les natures</option>` + [...new Set(OPS.map(o => o.nat))].sort().map(v => `<option>${esc(v)}</option>`).join("");
+$("s-cat").innerHTML = `<option value="">Toutes les catégories</option>` + [...new Set(OPS.map(o => o.cat))].sort().map(v => `<option>${esc(v)}</option>`).join("");
+$("q").addEventListener("input", e => { etat.q = e.target.value; etat.page = 0; tableOps(); });
+$("s-nat").addEventListener("change", e => { etat.nat = e.target.value; etat.page = 0; tableOps(); });
+$("s-cat").addEventListener("change", e => { etat.cat = e.target.value; etat.page = 0; tableOps(); });
+$("p-prec").addEventListener("click", () => { etat.page--; tableOps(); });
+$("p-suiv").addEventListener("click", () => { etat.page++; tableOps(); });
+$("c-perdus").addEventListener("change", e => { etat.perdus = e.target.checked; frise(); });
+$("chapeau").textContent = `SMARTKETING LIMITED (Irlande, comptes Wise) puis BUMPSLAB SARL (France, compte Qonto) : ${nf0.format(OPS.length)} opérations bancaires du ${jour(OPS[0].d)} au ${jour(OPS[OPS.length - 1].d)}, rapprochées des ${DEALS.length} deals du CRM Notion. Montants en euros ; page générée le ${D.genere} à partir de historique_bumps.xlsx.`;
+$("sources").innerHTML = `<b>Période couverte par compte</b><ul>` + D.couverture.map(([k, a, b]) => `<li>${esc(k)} : du ${jour(a)} au ${jour(b)}</li>`).join("") + `</ul><p>Les montants en CHF sont convertis au taux médian du mois (onglet « Taux CHF » de l'Excel). Le CRM donne des montants hors taxes par date de prestation ; la banque donne des encaissements à la date du paiement, TVA comprise pour les clients français. Les deux ne se comparent donc qu'en ordre de grandeur.</p>`;
+tout();
+let attente; addEventListener("resize", () => { clearTimeout(attente); attente = setTimeout(() => { graphMois(); graphTreso(); previsionnel(); frise(); }, 150); });
+</script>
+</body>
+</html>
